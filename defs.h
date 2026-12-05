@@ -11,12 +11,120 @@
     them, with these names and parameters. Everything else is yours to design.
 */
 
-struct Building {
-    // TODO: your fields
+#define BLDG_MAGIC            "BLDG"
+#define BLDG_MAGIC_LEN        4
+#define NAME_SIZE             24 // bytes in a room or hunter name, terminator included
+#define HUNTER_START_CAPACITY 4  // how many hunters the array holds before its first growth
+
+/* ---- File layouts: each matches its bytes in the file, so one fread() loads it ---- */
+
+struct BldgHeader {
+    char     magic[BLDG_MAGIC_LEN]; // bytes 0-3: "BLDG", no terminator
+    uint8_t  version;               // byte 4
+    uint8_t  entry;                 // byte 5: the entry room's index
+    uint16_t room_count;            // bytes 6-7
+    uint8_t  devices[EVIDENCE_TYPE_COUNT]; // bytes 8-12: devices of each type, in evidence_index() order
+    uint8_t  reserved[3];           // bytes 13-15
 };
 
+struct BldgRoomRec {
+    char     name[NAME_SIZE]; // null-terminated, zero padded
+    uint32_t connections;     // bit j is set when this room connects to room j
+};
+
+_Static_assert(sizeof(struct BldgHeader) == 16, "header must be 16 bytes");
+_Static_assert(sizeof(struct BldgRoomRec) == 28, "room record must be 28 bytes");
+
+/* ---- The simulation ---- */
+
+struct Room;
+
+/* One breadcrumb in a hunter's trail: a stack, newest on top. */
+struct Trail {
+    struct Room*  room; // a room the hunter came from
+    struct Trail* next; // the breadcrumb below this one
+};
+
+/* The hunters' base: its devices and the case board. */
+struct Van {
+    int          devices[EVIDENCE_TYPE_COUNT]; // devices of each type that the van holds
+    EvidenceByte case_board;                   // evidence reported so far
+};
+
+struct Room {
+    char          name[NAME_SIZE];
+    int           index;             // position in the building's rooms
+    struct Room** connections;       // the rooms this one connects to, in room order
+    int           connection_count;
+    struct Van*   van;               // the van in the entry room, NULL everywhere else
+    bool          ghost_present;
+    int           hunter_count;
+    EvidenceByte  evidence;          // evidence the ghost has left here
+};
+
+struct Hunter {
+    char             name[NAME_SIZE];
+    int              index;        // position in crew order
+    struct Room*     room;
+    enum EvidenceType device;      // the device held, or EV_NONE
+    EvidenceByte     found;        // evidence found but not yet reported
+    int              fear;
+    int              fear_max;
+    int              turns_left;
+    bool             heading_back;
+    struct Trail*    trail;        // top of the trail's stack
+    struct Recorder  recorder;
+};
+
+struct Building {
+    struct Room*    rooms;           // room_count rooms, in file order
+    int             room_count;
+    struct Room*    entry;           // the room with the van
+    struct Van*     van;
+    struct Hunter** hunters;         // growable array of pointers
+    int             hunter_count;
+    int             hunter_capacity;
+};
+
+/* Loads the rooms and van from a .bldg file; returns C_OK, C_ERR_IO or C_ERR_BAD_INPUT, freeing everything on failure. */
 int  building_load(struct Building* building, const char* path);
+
+/* Prints the building's rooms and their connections, in file order. */
 void building_print(const struct Building* building);
+
+/* Frees everything the building owns: rooms, van and hunters. */
 void building_cleanup(struct Building* building);
+
+/* Allocates one hunter with the given 24-byte name and crew index. Returns NULL if out of memory. */
+struct Hunter* hunter_create(const char* name, int index);
+
+/* Adds a hunter to the building's growable array, growing it by allocate, copy, free. */
+int  hunters_append(struct Building* building, struct Hunter* hunter);
+
+/* Loads every hunter from a .crew file, reading until the end of the file. */
+int  load_crew(struct Building* building, const char* path);
+
+/* ---- Room changes (room.c): each makes its change and records it. The recorder says who acts. ---- */
+
+/* Places an entity in its starting room and records REC_INIT (arg: the ghost's type, or 0). */
+void room_place(struct Room* room, struct Recorder* rec, int arg);
+
+/* Adds an entity to the room and records REC_ENTER (arg 1 if a hunter is following its trail back). */
+void room_enter(struct Room* room, struct Recorder* rec, bool followed_trail);
+
+/* Removes an entity from the room and records REC_LEAVE. */
+void room_leave(struct Room* room, struct Recorder* rec);
+
+/* Removes an entity from the room for the last time and records REC_EXIT with its exit reason (0 for the ghost). */
+void room_exit(struct Room* room, struct Recorder* rec, int reason);
+
+/* Leaves one kind of evidence in the room and records REC_HAUNT. */
+void room_haunt(struct Room* room, struct Recorder* rec, enum EvidenceType evidence);
+
+/* Uses a device on the room, recording REC_READ and, if it finds its evidence, REC_FOUND; returns what it found. */
+EvidenceByte room_search(struct Room* room, struct Recorder* rec, enum EvidenceType device);
+
+/* Leaves the room only if no hunter is in it, checking and leaving as one step; returns whether it left. */
+bool room_leave_if_no_hunters(struct Room* room, struct Recorder* rec);
 
 #endif
