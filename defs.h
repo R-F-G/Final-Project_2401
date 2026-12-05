@@ -142,3 +142,4 @@ void ghost_turn(struct Ghost* ghost);
 
 
 #endif
+
