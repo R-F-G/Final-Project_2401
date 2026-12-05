@@ -2,9 +2,7 @@
 
 TODO: Your name and student ID.
 
-Partner: TODO: your group partner's or your discussion partner's name and student ID, and which kind
-of partner they are. For a group submission, say what each of you worked on. Write "None" if you
-worked alone.
+Partner: Melvin Nwabuisi (101304547). Worked Together. He implemented the ghost and hunter functions
 
 TODO: One or two sentences describing what this program does.
 
@@ -16,6 +14,21 @@ TODO: The commands that build, run, test, and clean up the program, and what you
 
 TODO: Anything a reader wouldn't guess from the specification: what each of your files holds, and any
 choices that change how the drill plays out. If you hard-coded the building, say so here.
+
+Ghost action probability: There is an equal 1/3 chance of idling, haunting or attempt to move.
+Ghost turn budget: 200 turns.
+Ghost movement: Randomly choose any room thats connected.
+Ghost huanting: Randomly choose one of 3 evidence types.
+
+Hunter devices selection: Start at a random index of starting devices then check which is available
+
+Hunter return: return to the van after finding evidence
+
+Evidence persists: Evidence stays in the room after being discovered
+
+Breadcrumb trail: Used a linked-list stack that follows LIFO (Last in, First Out).
+
+
 
 ## Questions
 
@@ -49,4 +62,7 @@ what you discussed. Write "None" if you did not use any.
 ## Certification
 
 I/we did not use AI to generate any of the code for this project, and did not give any part of the
-specification or provided code to an AI system or post it online (yes/no): TODO
+specification or provided code to an AI system or post it online (yes/no)
+
+: No, we did not use AI to generate any of the code for this project, and did not give any part of the
+specification or provided code to an AI system or post it online
