@@ -117,7 +117,6 @@ int building_load(struct Building *building, const char *path)
 }
 
 /* ---- Printing and cleanup ---- */
-
 void building_print(const struct Building *building)
 {
     printf("Building: %d rooms, entry: %s\n", building->room_count, building->entry->name);

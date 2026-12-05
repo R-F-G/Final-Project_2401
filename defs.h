@@ -113,16 +113,16 @@ int  load_crew(struct Building* building, const char* path);
 
 /* ---- Room changes (room.c): each makes its change and records it. The recorder says who acts. ---- */
 
-/* Places an entity in its starting room and records REC_INIT (arg: the ghost's type, or 0). */
+/* Place an entity in its starting room and records REC_INIT (arg: the ghost's type, or 0). */
 void room_place(struct Room* room, struct Recorder* rec, int arg);
 
-/* Adds an entity to the room and records REC_ENTER (arg 1 if a hunter is following its trail back). */
+/* Add an entity to the room and records REC_ENTER (arg 1 if a hunter is following its trail back). */
 void room_enter(struct Room* room, struct Recorder* rec, bool followed_trail);
 
-/* Removes an entity from the room and records REC_LEAVE. */
+/* Remove an entity from the room and records REC_LEAVE. */
 void room_leave(struct Room* room, struct Recorder* rec);
 
-/* Removes an entity from the room for the last time and records REC_EXIT with its exit reason (0 for the ghost). */
+/* Remove an entity from the room for the last time and records REC_EXIT with its exit reason (0 for the ghost). */
 void room_exit(struct Room* room, struct Recorder* rec, int reason);
 
 /* Leaves one kind of evidence in the room and records REC_HAUNT. */
@@ -137,9 +137,35 @@ bool room_leave_if_no_hunters(struct Room* room, struct Recorder* rec);
 /* Initializes the ghost in a random non-entry room. */
 int ghost_init(struct Ghost* ghost, struct Building* building, int turns);
 
-/* Performs one turn of the ghost's simulation. */
+/* Attempt to move the ghost to a connected room. */
+void ghost_move(struct Ghost* ghost);
+
+/* Perform one turn of the ghost's simulation. */
 void ghost_turn(struct Ghost* ghost);
 
+/* Initializes a hunter at the entry room. */
+int hunter_init(struct Hunter* hunter, struct Building* building, int turns, int fear_max);
+
+/* Moves a hunter to a randomly selected connected room. */
+void hunter_move(struct Hunter* hunter);
+
+/* Takes an available device from the van, if possible. */
+bool hunter_checkout(struct Hunter* hunter);
+
+/* Returns a hunter's device to the van. */
+void hunter_return(struct Hunter* hunter);
+
+/* Searches the hunter's current room for evidence. */
+void hunter_search(struct Hunter* hunter);
+
+/* Reports a hunter's discovered evidence at the van. */
+void hunter_report(struct Hunter* hunter);
+
+/* Checks whether the case board identifies a ghost. */
+bool hunter_case_solved(struct Hunter* hunter);
+
+/* Performs one complete turn for a hunter. */
+void hunter_turn(struct Hunter* hunter);
 
 #endif
 
