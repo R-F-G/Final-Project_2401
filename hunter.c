@@ -1,3 +1,5 @@
+/* hunter.c: a hunter's placement, its trail of breadcrumbs (a linked-list stack of
+ * rooms), and its turn: leave checks, the van, searching, and moving. */
 #include <stdio.h>
 #include <stdlib.h>
 #include "defs.h"

@@ -1,3 +1,6 @@
+/* ghost.c: the ghost's placement and turns: idling, haunting a room with its own
+ * evidence, moving to a connected room (never out of a room with a hunter in it),
+ * and leaving at dawn. */
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -5,12 +8,13 @@
 #include "tools.h"
 
 /* Initializes the ghost in a random room other than the entry. */
-int ghost_init(struct Ghost* ghost, struct Building* building, int turns)
+int ghost_init(struct Ghost *ghost, struct Building *building, int turns)
 {
     /* Check that the pointers and building are valid. */
     if (ghost == NULL || building == NULL ||
         building->rooms == NULL || building->entry == NULL ||
-        building->room_count < 2) {
+        building->room_count < 2)
+    {
         return C_ERR_BAD_ARG;
     }
 
@@ -20,7 +24,8 @@ int ghost_init(struct Ghost* ghost, struct Building* building, int turns)
 
     int room_index;
 
-    do {
+    do
+    {
         room_index = tools_rand_int(0, building->room_count);
     } while (&building->rooms[room_index] == building->entry);
 
@@ -29,7 +34,8 @@ int ghost_init(struct Ghost* ghost, struct Building* building, int turns)
     /* Open the ghost's recording file. */
     int result = recorder_open(&ghost->recorder, ENTITY_GHOST, 0);
 
-    if (result != C_OK) {
+    if (result != C_OK)
+    {
         return result;
     }
 
@@ -39,21 +45,23 @@ int ghost_init(struct Ghost* ghost, struct Building* building, int turns)
 }
 
 /* Attempt to move the ghost to a connected room. */
-void ghost_move(struct Ghost* ghost)
+void ghost_move(struct Ghost *ghost)
 {
-    struct Room* current = ghost->room;
+    struct Room *current = ghost->room;
 
-    if (current->connection_count == 0) {
+    if (current->connection_count == 0)
+    {
         return;
     }
 
     /* Choose a random connected room. */
     int index = tools_rand_int(0, current->connection_count);
 
-    struct Room* next = current->connections[index];
+    struct Room *next = current->connections[index];
 
     /* Try leaving the current room. */
-    if (!room_leave_if_no_hunters(current, &ghost->recorder)) {
+    if (!room_leave_if_no_hunters(current, &ghost->recorder))
+    {
         return;
     }
 
@@ -63,19 +71,20 @@ void ghost_move(struct Ghost* ghost)
     ghost->room = next;
 }
 
-
 /* Makes the ghost leave one of its evidence types. */
-static void ghost_haunt(struct Ghost* ghost)
+static void ghost_haunt(struct Ghost *ghost)
 {
     enum EvidenceType possible[3];
     int count = 0;
 
     /* Find the three evidence types belonging to this ghost. */
-    for (int i = 0; i < EVIDENCE_TYPE_COUNT; i++) {
+    for (int i = 0; i < EVIDENCE_TYPE_COUNT; i++)
+    {
 
         enum EvidenceType evidence = evidence_from_index(i);
 
-        if (ghost->type & evidence) {
+        if (ghost->type & evidence)
+        {
             possible[count] = evidence;
             count++;
         }
@@ -87,9 +96,10 @@ static void ghost_haunt(struct Ghost* ghost)
 }
 
 /* Performs one turn for the ghost. */
-void ghost_turn(struct Ghost* ghost)
+void ghost_turn(struct Ghost *ghost)
 {
-    if (ghost == NULL || ghost->room == NULL) {
+    if (ghost == NULL || ghost->room == NULL)
+    {
         return;
     }
 
@@ -97,7 +107,8 @@ void ghost_turn(struct Ghost* ghost)
     ghost->turns_left--;
 
     /* Leave the building when time runs out. */
-    if (ghost->turns_left <= 0) {
+    if (ghost->turns_left <= 0)
+    {
         room_exit(ghost->room, &ghost->recorder, 0);
         ghost->room = NULL;
         return;
@@ -106,18 +117,20 @@ void ghost_turn(struct Ghost* ghost)
     /* Choose between idling, haunting, and moving. */
     int action = tools_rand_int(0, 3);
 
-    if (action == 0) {
+    if (action == 0)
+    {
         /* Ghost is idle, hence remain in the current room. */
     }
-    else if (action == 1) {
+    else if (action == 1)
+    {
         /* Leave evidence in the current room. */
         ghost_haunt(ghost);
     }
-    else {
+    else
+    {
         /* Attempt to move to another room. */
         ghost_move(ghost);
     }
 
     record_end_turn(&ghost->recorder);
 }
-

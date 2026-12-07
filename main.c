@@ -1,3 +1,5 @@
+/* main.c: loads the building and crew, runs the drill (rounds, or one thread per
+ * entity with --threaded), prints the results, and frees everything. */
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
