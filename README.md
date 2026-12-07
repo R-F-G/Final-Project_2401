@@ -57,7 +57,7 @@ Breadcrumb trail: Used a linked-list stack that follows LIFO (Last in, First Out
 ## Questions
 
 1. About how long did the project take you (in hours)?
-   84 hrs
+   90 hrs
 2. What did you find most difficult, frustrating, or confusing?
    the most difficult thing was Part B for the threaded run. most confusing was getting the correct bits read from the files
 3. What did you find most interesting?
