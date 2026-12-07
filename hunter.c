@@ -3,9 +3,10 @@
 #include "defs.h"
 
 /* Initializes a hunter in the building's entry room. */
-int hunter_init(struct Hunter* hunter, struct Building* building, int turns, int fear_max)
+int hunter_init(struct Hunter *hunter, struct Building *building, int turns, int fear_max)
 {
-    if (hunter == NULL || building == NULL || building->entry == NULL) {
+    if (hunter == NULL || building == NULL || building->entry == NULL)
+    {
         return C_ERR_BAD_ARG;
     }
 
@@ -18,11 +19,13 @@ int hunter_init(struct Hunter* hunter, struct Building* building, int turns, int
     hunter->turns_left = turns;
     hunter->heading_back = false;
     hunter->trail = NULL;
+    hunter->exit_reason = EXIT_NONE;
 
     /* Open the hunter's own recording file. */
     int rc = recorder_open(&hunter->recorder, ENTITY_HUNTER, hunter->index);
 
-    if (rc != C_OK) {
+    if (rc != C_OK)
+    {
         return rc;
     }
 
@@ -33,12 +36,13 @@ int hunter_init(struct Hunter* hunter, struct Building* building, int turns, int
 }
 
 /* Adds a room to the top of the hunter's trail. */
-static int trail_push(struct Hunter* hunter, struct Room* room)
+static int trail_push(struct Hunter *hunter, struct Room *room)
 {
     /* Allocate memory for a new breadcrumb. */
-    struct Trail* node = malloc(sizeof(struct Trail));
+    struct Trail *node = malloc(sizeof(struct Trail));
 
-    if (node == NULL) {
+    if (node == NULL)
+    {
         return C_ERR_ALLOC;
     }
 
@@ -55,16 +59,17 @@ static int trail_push(struct Hunter* hunter, struct Room* room)
 }
 
 /* Removes the top breadcrumb and returns its room. */
-static struct Room* trail_pop(struct Hunter* hunter)
+static struct Room *trail_pop(struct Hunter *hunter)
 {
-    if (hunter == NULL || hunter->trail == NULL) {
+    if (hunter == NULL || hunter->trail == NULL)
+    {
         return NULL;
     }
 
     /* Save the top breadcrumb. */
-    struct Trail* top = hunter->trail;
+    struct Trail *top = hunter->trail;
 
-    struct Room* room = top->room;
+    struct Room *room = top->room;
 
     hunter->trail = top->next;
 
@@ -74,45 +79,50 @@ static struct Room* trail_pop(struct Hunter* hunter)
 }
 
 /* Removes and frees every breadcrumb in the trail. */
-static void trail_clear(struct Hunter* hunter)
+static void trail_clear(struct Hunter *hunter)
 {
-    if (hunter == NULL) {
+    if (hunter == NULL)
+    {
         return;
     }
 
-    while (hunter->trail != NULL) {
+    while (hunter->trail != NULL)
+    {
         trail_pop(hunter);
     }
 }
 
-
-
 /* Moves a hunter to a connected room or follows its trail home. */
-void hunter_move(struct Hunter* hunter)
+void hunter_move(struct Hunter *hunter)
 {
-    if (hunter == NULL || hunter->room == NULL) {
+    if (hunter == NULL || hunter->room == NULL)
+    {
         return;
     }
 
-    struct Room* current = hunter->room;
-    struct Room* next = NULL;
+    struct Room *current = hunter->room;
+    struct Room *next = NULL;
     bool followed_trail = false;
 
-    if (hunter->heading_back) {
+    if (hunter->heading_back)
+    {
 
         /* Follow the most recent breadcrumb. */
         next = trail_pop(hunter);
 
-        if (next == NULL) {
+        if (next == NULL)
+        {
             return;
         }
 
         followed_trail = true;
     }
-    else {
+    else
+    {
 
         /* Stay if there are no connected rooms. */
-        if (current->connection_count == 0) {
+        if (current->connection_count == 0)
+        {
             return;
         }
 
@@ -121,7 +131,8 @@ void hunter_move(struct Hunter* hunter)
         next = current->connections[index];
 
         /* Remember the room we're leaving. */
-        if (trail_push(hunter, current) != C_OK) {
+        if (trail_push(hunter, current) != C_OK)
+        {
             return;
         }
     }
@@ -133,87 +144,65 @@ void hunter_move(struct Hunter* hunter)
     hunter->room = next;
 
     /* Reaching the van clears the trail. */
-    if (hunter->room->van != NULL) {
+    if (hunter->room->van != NULL)
+    {
         trail_clear(hunter);
         hunter->heading_back = false;
     }
 }
 
 /* Gives a hunter an available device from the van. */
-bool hunter_checkout(struct Hunter* hunter)
+bool hunter_checkout(struct Hunter *hunter)
 {
-    if (hunter == NULL || hunter->room == NULL) {
+    if (hunter == NULL || hunter->room == NULL)
+    {
         return false;
     }
 
     /* Devices can only be taken at the van. */
-    struct Van* van = hunter->room->van;
+    struct Van *van = hunter->room->van;
 
-    if (van == NULL || hunter->device != EV_NONE) {
+    if (van == NULL || hunter->device != EV_NONE)
+    {
         return false;
     }
 
-    /* Start at a random device type. */
-    int start = tools_rand_int(0, EVIDENCE_TYPE_COUNT);
+    /* The van tries each device type without waiting, and records the checkout. */
+    hunter->device = van_take(van, &hunter->recorder, hunter->room->index);
 
-    /* Look for an available device. */
-    for (int i = 0; i < EVIDENCE_TYPE_COUNT; i++) {
-        int index = (start + i) % EVIDENCE_TYPE_COUNT;
-
-        if (van->devices[index] > 0) {
-
-            /* Take one device from the van. */
-            van->devices[index]--;
-
-            hunter->device = evidence_from_index(index);
-
-            /* Record the checkout immediately. */
-            record_event(&hunter->recorder, REC_CHECKOUT,
-                         hunter->room->index, hunter->device);
-
-            return true;
-        }
-    }
-
-    /* If no device is available. */
-    return false;
+    return hunter->device != EV_NONE;
 }
 
 /* Returns the hunter's device to the van. */
-void hunter_return(struct Hunter* hunter)
+void hunter_return(struct Hunter *hunter)
 {
     /* Check that the hunter exists and has a room. */
-    if (hunter == NULL || hunter->room == NULL) {
+    if (hunter == NULL || hunter->room == NULL)
+    {
         return;
     }
 
     /* The hunter must be at the van. */
-    struct Van* van = hunter->room->van;
+    struct Van *van = hunter->room->van;
 
-    if (van == NULL || hunter->device == EV_NONE) {
+    if (van == NULL || hunter->device == EV_NONE)
+    {
         return;
     }
 
-    /* Find the device's index. */
-    int index = evidence_index(hunter->device);
-
-    /* Record the return before putting the device back. */
-    record_event(&hunter->recorder, REC_RETURN,
-                 hunter->room->index, hunter->device);
-
-    /* Return one device to the van. */
-    van->devices[index]++;
+    /* The van records the return, then puts the device back. */
+    van_return(van, &hunter->recorder, hunter->room->index, hunter->device);
 
     /* The hunter is no longer holding a device. */
     hunter->device = EV_NONE;
 }
 
-
 /* Searches the current room using the hunter's device. */
-void hunter_search(struct Hunter* hunter)
+void hunter_search(struct Hunter *hunter)
 {
     if (hunter == NULL || hunter->room == NULL ||
-        hunter->device == EV_NONE) {
+        hunter->device == EV_NONE)
+    {
         return;
     }
 
@@ -221,11 +210,11 @@ void hunter_search(struct Hunter* hunter)
     EvidenceByte found = room_search(
         hunter->room,
         &hunter->recorder,
-        hunter->device
-    );
+        hunter->device);
 
     /* Remember any evidence discovered. */
-    if (found != EV_NONE) {
+    if (found != EV_NONE)
+    {
         hunter->found |= found;
 
         hunter->heading_back = true;
@@ -233,47 +222,47 @@ void hunter_search(struct Hunter* hunter)
 }
 
 /* Reports the hunter's evidence to the van's case board. */
-void hunter_report(struct Hunter* hunter)
+void hunter_report(struct Hunter *hunter)
 {
-    if (hunter == NULL || hunter->room == NULL) {
+    if (hunter == NULL || hunter->room == NULL)
+    {
         return;
     }
 
     /* The hunter must be at the van. */
-    struct Van* van = hunter->room->van;
+    struct Van *van = hunter->room->van;
 
-    if (van == NULL) {
+    if (van == NULL)
+    {
         return;
     }
 
     /* Only report evidence that was actually found. */
-    if (hunter->found == EV_NONE) {
+    if (hunter->found == EV_NONE)
+    {
         return;
     }
 
-    /* Add the evidence to the case board. */
-    van->case_board |= hunter->found;
-
-    /* Record what the hunter reported. */
-    record_event(&hunter->recorder, REC_REPORT,
-                 hunter->room->index, hunter->found);
+    /* Add the evidence to the case board and record the report. */
+    van_report(van, &hunter->recorder, hunter->room->index, hunter->found);
 
     /* Clear the hunter's unreported evidence. */
     hunter->found = EV_NONE;
     hunter->heading_back = false;
 }
 
-
 /* Checks whether the van's evidence identifies a ghost. */
-bool hunter_case_solved(struct Hunter* hunter)
+bool hunter_case_solved(struct Hunter *hunter)
 {
-    if (hunter == NULL || hunter->room == NULL) {
+    if (hunter == NULL || hunter->room == NULL)
+    {
         return false;
     }
 
-    struct Van* van = hunter->room->van;
+    struct Van *van = hunter->room->van;
 
-    if (van == NULL) {
+    if (van == NULL)
+    {
         return false;
     }
 
@@ -281,15 +270,19 @@ bool hunter_case_solved(struct Hunter* hunter)
     enum GhostType identified;
 
     /* Check whether the evidence identifies a ghost. */
-    return evidence_identifies_ghost(van->case_board, &identified);
+    return van_solved(van, &identified);
 }
 
 /* Removes a hunter from the simulation. */
-static void hunter_exit(struct Hunter* hunter, enum ExitReason reason)
+static void hunter_exit(struct Hunter *hunter, enum ExitReason reason)
 {
-    if (hunter == NULL || hunter->room == NULL) {
+    if (hunter == NULL || hunter->room == NULL)
+    {
         return;
     }
+
+    /* Remember why the hunter left, for the results. */
+    hunter->exit_reason = reason;
 
     /* Record the hunter leaving for the last time. */
     room_exit(hunter->room, &hunter->recorder, reason);
@@ -301,19 +294,22 @@ static void hunter_exit(struct Hunter* hunter, enum ExitReason reason)
 }
 
 /* Checks whether a hunter must leave due to fear or dawn. */
-static bool hunter_check_exit(struct Hunter* hunter)
+static bool hunter_check_exit(struct Hunter *hunter)
 {
-    if (hunter == NULL || hunter->room == NULL) {
+    if (hunter == NULL || hunter->room == NULL)
+    {
         return true;
     }
 
     /* Fear increases when the ghost is in the same room. */
-    if (hunter->room->ghost_present) {
+    if (room_has_ghost(hunter->room))
+    {
         hunter->fear++;
     }
 
     /* The hunter leaves if their fear reaches the limit. */
-    if (hunter->fear >= hunter->fear_max) {
+    if (hunter->fear >= hunter->fear_max)
+    {
         hunter_exit(hunter, EXIT_AFRAID);
         return true;
     }
@@ -322,7 +318,8 @@ static bool hunter_check_exit(struct Hunter* hunter)
     hunter->turns_left--;
 
     /* Leave when the turn budget reaches zero. */
-    if (hunter->turns_left <= 0) {
+    if (hunter->turns_left <= 0)
+    {
         hunter_exit(hunter, EXIT_DAWN);
         return true;
     }
@@ -330,26 +327,29 @@ static bool hunter_check_exit(struct Hunter* hunter)
     return false;
 }
 
-
 /* Performs one complete turn for a hunter. */
-void hunter_turn(struct Hunter* hunter)
+void hunter_turn(struct Hunter *hunter)
 {
-    if (hunter == NULL || hunter->room == NULL) {
+    if (hunter == NULL || hunter->room == NULL)
+    {
         return;
     }
 
     /* Check fear and the turn budget. */
-    if (hunter_check_exit(hunter)) {
+    if (hunter_check_exit(hunter))
+    {
         return;
     }
 
-    if (hunter->room->van != NULL) {
+    if (hunter->room->van != NULL)
+    {
 
         /* Report any evidence the hunter found. */
         hunter_report(hunter);
 
         /* Exit if the case board identifies the ghost. */
-        if (hunter_case_solved(hunter)) {
+        if (hunter_case_solved(hunter))
+        {
             hunter_exit(hunter, EXIT_EVIDENCE);
             return;
         }
@@ -360,7 +360,8 @@ void hunter_turn(struct Hunter* hunter)
     }
 
     /* Only search and move when holding a device. */
-    if (hunter->device != EV_NONE) {
+    if (hunter->device != EV_NONE)
+    {
 
         /* Search the current room for evidence. */
         hunter_search(hunter);
@@ -371,8 +372,3 @@ void hunter_turn(struct Hunter* hunter)
 
     record_end_turn(&hunter->recorder);
 }
-
-
-
-
-

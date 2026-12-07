@@ -16,6 +16,66 @@ static int read_exact(FILE *file, void *buffer, size_t size)
     return ferror(file) ? C_ERR_IO : C_ERR_BAD_INPUT;
 }
 
+/* Allocates the rooms and gives each one its lock. */
+static int create_rooms(struct Building *building, int room_count)
+{
+    building->rooms = calloc(room_count, sizeof(struct Room));
+    if (building->rooms == NULL)
+        return C_ERR_ALLOC;
+
+    for (int i = 0; i < room_count; i++)
+    {
+        if (pthread_mutex_init(&building->rooms[i].lock, NULL) != 0)
+        {
+            while (i-- > 0)
+                pthread_mutex_destroy(&building->rooms[i].lock);
+            free(building->rooms);
+            building->rooms = NULL;
+            return C_ERR_ALLOC;
+        }
+    }
+    building->room_count = room_count;
+    return C_OK;
+}
+
+/* Allocates the van, with its case board lock and one counting semaphore per device type. */
+static int create_van(struct Building *building, const uint8_t devices[EVIDENCE_TYPE_COUNT])
+{
+    struct Van *van = calloc(1, sizeof(struct Van));
+    if (van == NULL)
+        return C_ERR_ALLOC;
+
+    if (pthread_mutex_init(&van->board_lock, NULL) != 0)
+    {
+        free(van);
+        return C_ERR_ALLOC;
+    }
+    for (int i = 0; i < EVIDENCE_TYPE_COUNT; i++)
+    {
+        if (sem_init(&van->devices[i], 0, devices[i]) != 0)
+        {
+            while (i-- > 0)
+                sem_destroy(&van->devices[i]);
+            pthread_mutex_destroy(&van->board_lock);
+            free(van);
+            return C_ERR_ALLOC;
+        }
+    }
+    building->van = van;
+    return C_OK;
+}
+
+/* Destroys the van's lock and semaphores, then frees it. */
+static void destroy_van(struct Van *van)
+{
+    if (van == NULL)
+        return;
+    for (int i = 0; i < EVIDENCE_TYPE_COUNT; i++)
+        sem_destroy(&van->devices[i]);
+    pthread_mutex_destroy(&van->board_lock);
+    free(van);
+}
+
 /* Reads and checks the header, then allocates the rooms and the van it describes. */
 static int load_header(struct Building *building, FILE *file)
 {
@@ -31,18 +91,12 @@ static int load_header(struct Building *building, FILE *file)
     if (header.entry >= header.room_count)
         return C_ERR_BAD_INPUT;
 
-    building->rooms = calloc(header.room_count, sizeof(struct Room));
-    if (building->rooms == NULL)
-        return C_ERR_ALLOC;
-    building->room_count = header.room_count;
+    rc = create_rooms(building, header.room_count);
+    if (rc != C_OK)
+        return rc;
     building->entry = &building->rooms[header.entry];
 
-    building->van = calloc(1, sizeof(struct Van));
-    if (building->van == NULL)
-        return C_ERR_ALLOC;
-    for (int i = 0; i < EVIDENCE_TYPE_COUNT; i++)
-        building->van->devices[i] = header.devices[i];
-    return C_OK;
+    return create_van(building, header.devices);
 }
 
 /* Reads each room's name, and keeps its connection bits in masks for connect_rooms(). */
@@ -149,9 +203,12 @@ void building_cleanup(struct Building *building)
     free(building->hunters);
 
     for (int i = 0; i < building->room_count; i++)
+    {
+        pthread_mutex_destroy(&building->rooms[i].lock);
         free(building->rooms[i].connections);
+    }
     free(building->rooms);
-    free(building->van);
+    destroy_van(building->van);
 
     memset(building, 0, sizeof *building);
 }
